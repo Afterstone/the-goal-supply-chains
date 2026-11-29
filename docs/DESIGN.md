@@ -59,7 +59,15 @@ Each chapter builds on the same simulation engine, introducing one layer of comp
 
 ## Technical Architecture
 
-- **Stack**: Vite + TypeScript + plain HTML/CSS (no heavy UI framework).
+- **Runtime & Build**: Vite + strict TypeScript + plain HTML/CSS + custom SVG (zero runtime JS dependencies; target recent Firefox & Chrome).
+- **Package Manager**: `pnpm` (committed `pnpm-lock.yaml`).
+- **Styling & Typography**: Plain modern CSS with design tokens in CSS custom properties (`data-mode="presenter"` overrides, `prefers-reduced-motion` support) and self-hosted variable fonts via `@fontsource-variable/newsreader`, `@fontsource-variable/inter`, and `@fontsource-variable/jetbrains-mono` for offline presenter reliability.
+- **Quality & Testing**:
+  - **Type-checking**: `tsc --noEmit` with `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noUnusedLocals`, `noUnusedParameters`, and `verbatimModuleSyntax`.
+  - **Linting & Formatting**: Biome (`recommended` rules, 2-space indent, semicolons, 100-char line width, import sorting).
+  - **Testing**: Vitest defaulting to `environment: 'node'` (enforcing a DOM-free `src/engine/`) with per-file `happy-dom` opt-in for UI/URL-hash tests, plus `@vitest/coverage-v8` for on-demand coverage.
+  - **Unified Gate**: `pnpm check` runs `typecheck`, `lint`, `test:run`, and `build` locally and in CI.
+- **CI & Deployment**: GitHub Actions workflows for CI (`.github/workflows/ci.yml`) and static deployment to GitHub Pages (`.github/workflows/deploy.yml`).
 - **Module separation**:
   - `src/engine/`: Pure, DOM-free discrete-tick simulation engine, seeded PRNG, topology definitions, DBR/Fan-In/Rework logic, and metrics calculation.
   - `src/ui/`: SVG Supply Chain renderer, time-series chart renderer, interactive controls, Presenter Mode controller, and URL-hash state codec.

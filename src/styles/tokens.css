@@ -1,0 +1,43 @@
+:root {
+  --bg-paper: #faf8f5;
+  --bg-surface: #ffffff;
+  --ink-primary: #1c1b18;
+  --ink-muted: #5a564e;
+  --border-subtle: #e5dfd5;
+
+  --color-normal: #475569;
+  --color-constraint: #d97706;
+  --color-rework: #dc2626;
+  --color-flow: #0d9488;
+
+  --font-serif: "Newsreader Variable", Georgia, serif;
+  --font-sans: "Inter Variable", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-paper);
+  color: var(--ink-primary);
+  font-family: var(--font-serif);
+  line-height: 1.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms;
+    transition-duration: 0.01ms;
+  }
+}
