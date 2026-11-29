@@ -1,19 +1,63 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
+    name: Check
+    uses: $/.github/workflows/_verify.yml
+    permissions:
+      contents: read
+
+  lint-workflows:
+    name: Lint Workflows
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+          persist-credentials: false
+
+      - name: Run zizmor (pedantic, SARIF)
+        id: zizmor-sarif
+        continue-on-error: true
+        uses: docker://ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          entrypoint: /bin/sh
+          args: -c 'zizmor --persona pedantic --format sarif .github/workflows/ > zizmor.sarif'
+
+      - name: Upload zizmor SARIF artifact
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zizmor-sarif
+          path: zizmor.sarif
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Run zizmor (pedantic, readable)
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          inputs: .github/workflows/
+          persona: pedantic
+          online-audits: true
+          advanced-security: false
+          annotations: true
+
+      - name: Run actionlint
+        uses: docker://rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+        with:
+          args: -color
