@@ -8,6 +8,7 @@ Use `pnpm` (`pnpm-lock.yaml` is committed). There are intentionally no pre-commi
 
 - **Format & organize imports**: `pnpm format` (`biome check --write .`) — run this after creating or editing files and **before** `pnpm check` to avoid Biome import-sorting and line-width failures.
 - **Full gate**: `pnpm check` (runs `pnpm typecheck && pnpm lint && pnpm test:run && pnpm build`).
+- **Workflow lint**: `pnpm lint:workflows` (runs pinned `zizmor --persona pedantic` and `actionlint` Docker images from `.github/tools/workflow-linters.compose.yaml`; uses `GH_TOKEN` if set, otherwise `--offline`).
 - **Single test file**: `pnpm vitest run tests/simulation.test.ts`
 - **Single test by name**: `pnpm vitest run -t "Drum-Buffer-Rope"`
 - **Coverage**: `pnpm test:coverage`
@@ -30,4 +31,4 @@ Zero runtime JS dependencies: Vite + strict TypeScript + plain CSS + custom SVG.
   - Split/Fan-In sibling items share a `familyId` and must count as **1 logical Work Item** in WIP, Throughput, and Lead Time.
 - **Strict TypeScript**: `tsconfig.json` enforces `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noUnusedLocals`, `noUnusedParameters`, and `verbatimModuleSyntax`.
 - **Test environments**: Vitest defaults to `environment: "node"` to enforce the DOM-free `src/engine/` boundary. Opt into `happy-dom` per file with `// @vitest-environment happy-dom` for UI and URL-hash tests (`tests/app.test.ts`, `tests/urlState.test.ts`). Prefer `happy-dom` Vitest tests for DOM verification rather than assuming a local preview server port can be bound in sandboxed environments.
-- **GitHub Pages & offline presenter support**: Keep `base: "./"` in `vite.config.ts` for subpath hosting (`https://afterstone.github.io/the-goal-supply-chains/`) and keep fonts self-hosted via `@fontsource-variable/*`. Deployment uses `.github/workflows/deploy.yml` with GitHub Pages configured to `build_type: workflow`.
+- **GitHub Pages, CI/CD & offline presenter support**: Keep `base: "./"` in `vite.config.ts` for subpath hosting (`https://afterstone.github.io/the-goal-supply-chains/`) and keep fonts self-hosted via `@fontsource-variable/*`. CI (`.github/workflows/ci.yml`) and GitHub Pages deployment (`.github/workflows/deploy.yml`, `build_type: workflow`) share `.github/workflows/_verify.yml`; all GitHub Actions must be SHA-pinned, least-privilege (`permissions: {}` at top level, job-scoped permissions with explanatory comments for writes), `persist-credentials: false`, and pass `zizmor --persona pedantic` + `actionlint`.
