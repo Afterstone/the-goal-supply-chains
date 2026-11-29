@@ -1,0 +1,6 @@
+paths:
+  .github/workflows/**/*.{yml,yaml}:
+    ignore:
+      # actionlint v1.7.12 does not yet recognize GitHub's `$/...` self-repository
+      # reusable workflow syntax required by zizmor's `self-repository` pedantic audit.
+      - 'reusable workflow call "\$/\.github/workflows/.+\.yml" at "uses" is not following the format'
