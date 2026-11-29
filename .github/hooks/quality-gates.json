@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "hooks": {
+    "postToolUse": [
+      {
+        "type": "command",
+        "matcher": "edit|create",
+        "command": "node scripts/hooks/post-edit.mjs",
+        "timeoutSec": 90
+      }
+    ],
+    "agentStop": [
+      {
+        "type": "command",
+        "command": "node scripts/hooks/agent-stop.mjs",
+        "timeoutSec": 120
+      }
+    ]
+  }
+}
