@@ -1,7 +1,14 @@
 import { CHAPTERS, type ChapterDefinition } from "../chapters";
+import {
+  addStageToTopology,
+  removeStageFromTopology,
+  toggleForwardEdge,
+  updateStageMetadataInTopology,
+  wouldCreateCycle,
+} from "../engine/builder";
 import { SupplyChainSimulation } from "../engine/simulation";
 import { TOPOLOGY_BUILDERS, type TopologyId } from "../engine/topologies";
-import type { SimulationConfig } from "../engine/types";
+import type { SimulationConfig, StageKind, SupplyChainTopology } from "../engine/types";
 import { renderMetricsChart } from "./metricsChart";
 import { renderSupplyChainSvg } from "./supplyChainSvg";
 import { decodeSandboxHash, encodeSandboxHash } from "./urlState";
@@ -73,7 +80,10 @@ function mountChapter(
   }
 
   let activePresetId = defaultPreset.id;
-  let selectedStageId: string | null = null;
+  let selectedStageId: string | null = chapter.controls.customSupplyChainBuilder
+    ? ((initialOverride ?? defaultPreset.apply()).topology.stages[0]?.id ?? null)
+    : null;
+  let builderNotice = "";
   let playing = false;
   let timerId: number | null = null;
 
@@ -263,8 +273,342 @@ function mountChapter(
     playBtn.textContent = "Play";
   };
 
+  const applyCustomTopology = (
+    nextTopology: SupplyChainTopology,
+    nextSelectedId?: string | null,
+  ) => {
+    stopPlayback();
+    if (nextSelectedId !== undefined) {
+      selectedStageId = nextSelectedId;
+    }
+    sim.reset({ topology: nextTopology });
+    renderAll();
+  };
+
+  const renderCustomBuilderEditor = () => {
+    const config = sim.getConfig();
+    const { topology } = config;
+    const banner = document.createElement("div");
+    banner.className = "stage-editor-banner builder-panel";
+
+    // Top bar: Add Stage form
+    const topBar = document.createElement("div");
+    topBar.className = "builder-topbar";
+
+    const addForm = document.createElement("div");
+    addForm.className = "builder-add-form";
+
+    const newLabelInput = document.createElement("input");
+    newLabelInput.type = "text";
+    newLabelInput.className = "text-input";
+    newLabelInput.placeholder = `Stage ${topology.stages.length + 1} name`;
+    newLabelInput.setAttribute("aria-label", "New Stage Name");
+
+    const addStageBtn = document.createElement("button");
+    addStageBtn.type = "button";
+    addStageBtn.className = "btn btn-accent";
+    addStageBtn.textContent = "+ Add Stage";
+    addStageBtn.addEventListener("click", () => {
+      builderNotice = "";
+      const { topology: nextTopology, newStageId } = addStageToTopology(sim.getConfig().topology, {
+        label: newLabelInput.value,
+        connectFromStageId: selectedStageId,
+      });
+      applyCustomTopology(nextTopology, newStageId);
+    });
+
+    newLabelInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        addStageBtn.click();
+      }
+    });
+
+    addForm.append(newLabelInput, addStageBtn);
+
+    // Quick Stage selector pills
+    const stagePills = document.createElement("div");
+    stagePills.className = "builder-stage-pills";
+    for (const st of topology.stages) {
+      const pill = document.createElement("button");
+      pill.type = "button";
+      pill.className = st.id === selectedStageId ? "btn btn-preset is-active" : "btn btn-preset";
+      pill.textContent = st.label;
+      pill.addEventListener("click", () => {
+        selectedStageId = st.id;
+        builderNotice = "";
+        renderVisuals();
+        renderStageEditor();
+      });
+      stagePills.append(pill);
+    }
+
+    topBar.append(addForm, stagePills);
+    banner.append(topBar);
+
+    if (builderNotice) {
+      const noticeEl = document.createElement("div");
+      noticeEl.className = "builder-notice";
+      noticeEl.setAttribute("role", "alert");
+      noticeEl.textContent = builderNotice;
+      banner.append(noticeEl);
+    }
+
+    const stage = topology.stages.find((s) => s.id === selectedStageId);
+    if (!stage) {
+      const hint = document.createElement("p");
+      hint.className = "builder-hint";
+      hint.textContent =
+        "Click any Stage in the Supply Chain diagram or choose one above to configure its rates, behavior, and connections.";
+      banner.append(hint);
+      stageEditorContainer.append(banner);
+      return;
+    }
+
+    const headerRow = document.createElement("div");
+    headerRow.className = "stage-editor-header";
+    const heading = document.createElement("span");
+    heading.textContent = `Configuring Stage: ${stage.label}`;
+
+    const headerActions = document.createElement("div");
+    headerActions.className = "sim-toolbar-group";
+
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "btn btn-danger";
+    removeBtn.textContent = "Remove Stage";
+    removeBtn.disabled = topology.stages.length <= 1;
+    removeBtn.addEventListener("click", () => {
+      builderNotice = "";
+      const next = removeStageFromTopology(sim.getConfig().topology, stage.id);
+      if (next) {
+        applyCustomTopology(next, next.stages[0]?.id ?? null);
+      }
+    });
+
+    headerActions.append(removeBtn);
+    headerRow.append(heading, headerActions);
+    banner.append(headerRow);
+
+    // Stage metadata & rates grid
+    const grid = document.createElement("div");
+    grid.className = "controls-panel builder-stage-grid";
+
+    // Label editor
+    const nameField = document.createElement("div");
+    nameField.className = "control-field";
+    const nameLabel = document.createElement("div");
+    nameLabel.className = "control-label-row";
+    nameLabel.textContent = "Stage Label";
+    const nameInput = document.createElement("input");
+    nameInput.type = "text";
+    nameInput.className = "text-input";
+    nameInput.value = stage.label;
+    nameInput.setAttribute("aria-label", "Stage Label");
+    nameInput.addEventListener("change", () => {
+      const trimmed = nameInput.value.trim();
+      if (!trimmed) {
+        nameInput.value = stage.label;
+        return;
+      }
+      const next = updateStageMetadataInTopology(sim.getConfig().topology, stage.id, {
+        label: trimmed,
+      });
+      applyCustomTopology(next, stage.id);
+    });
+    nameField.append(nameLabel, nameInput);
+    grid.append(nameField);
+
+    // Stage Kind selector
+    const kindField = document.createElement("div");
+    kindField.className = "control-field";
+    const kindLabel = document.createElement("div");
+    kindLabel.className = "control-label-row";
+    kindLabel.textContent = "Stage Behavior";
+    const kindSelect = document.createElement("select");
+    kindSelect.setAttribute("aria-label", "Stage Behavior");
+    const kindOptions: Array<{ value: StageKind; label: string }> = [
+      { value: "normal", label: "Normal (round-robin outputs)" },
+      { value: "split", label: "Split (duplicate to all outputs)" },
+      { value: "fan-in", label: "Fan-In Assembly (sync siblings)" },
+    ];
+    for (const optDef of kindOptions) {
+      const opt = document.createElement("option");
+      opt.value = optDef.value;
+      opt.textContent = optDef.label;
+      opt.selected = (stage.kind ?? "normal") === optDef.value;
+      kindSelect.append(opt);
+    }
+    kindSelect.addEventListener("change", () => {
+      const next = updateStageMetadataInTopology(sim.getConfig().topology, stage.id, {
+        kind: kindSelect.value as StageKind,
+      });
+      applyCustomTopology(next, stage.id);
+    });
+    kindField.append(kindLabel, kindSelect);
+    grid.append(kindField);
+
+    // Capacity & Variance sliders
+    grid.append(
+      createSliderField({
+        label: "Nominal Capacity",
+        min: 1,
+        max: 10,
+        step: 1,
+        value: stage.capacity,
+        formatValue: (v) => `${v}/tick`,
+        onChange: (v) => {
+          sim.updateStage(stage.id, { capacity: v });
+          renderVisuals();
+        },
+      }),
+      createSliderField({
+        label: "Statistical Variance",
+        min: 0,
+        max: 4,
+        step: 1,
+        value: stage.variance,
+        formatValue: (v) => `±${v}`,
+        onChange: (v) => {
+          sim.updateStage(stage.id, { variance: v });
+          renderVisuals();
+        },
+      }),
+    );
+
+    // Rework target & rate
+    const reworkTargetField = document.createElement("div");
+    reworkTargetField.className = "control-field";
+    const reworkTargetLabel = document.createElement("div");
+    reworkTargetLabel.className = "control-label-row";
+    reworkTargetLabel.textContent = "Rework Loop Target";
+    const reworkSelect = document.createElement("select");
+    reworkSelect.setAttribute("aria-label", "Rework Loop Target");
+    const noneOpt = document.createElement("option");
+    noneOpt.value = "";
+    noneOpt.textContent = "None (no Rework loop)";
+    noneOpt.selected = !stage.reworkTargetId;
+    reworkSelect.append(noneOpt);
+    for (const candidate of topology.stages) {
+      if (candidate.id === stage.id) continue;
+      const opt = document.createElement("option");
+      opt.value = candidate.id;
+      opt.textContent = candidate.label;
+      opt.selected = stage.reworkTargetId === candidate.id;
+      reworkSelect.append(opt);
+    }
+    reworkSelect.addEventListener("change", () => {
+      const targetId = reworkSelect.value;
+      const next = updateStageMetadataInTopology(sim.getConfig().topology, stage.id, {
+        reworkTargetId: targetId,
+        reworkProbability: targetId ? stage.reworkProbability || 0.15 : 0,
+      });
+      applyCustomTopology(next, stage.id);
+    });
+    reworkTargetField.append(reworkTargetLabel, reworkSelect);
+    grid.append(reworkTargetField);
+
+    if (stage.reworkTargetId) {
+      grid.append(
+        createSliderField({
+          label: "Rework Rate",
+          min: 0,
+          max: 40,
+          step: 5,
+          value: Math.round((stage.reworkProbability ?? 0) * 100),
+          formatValue: (v) => `${v}%`,
+          onChange: (v) => {
+            sim.updateStage(stage.id, { reworkProbability: v / 100 });
+            renderVisuals();
+          },
+        }),
+      );
+    }
+
+    banner.append(grid);
+
+    // Multi-input & Multi-output connection checklists
+    const otherStages = topology.stages.filter((s) => s.id !== stage.id);
+    if (otherStages.length > 0) {
+      const connectionsGrid = document.createElement("div");
+      connectionsGrid.className = "builder-connections-grid";
+
+      const makeConnectionColumn = (direction: "inputs" | "outputs") => {
+        const col = document.createElement("div");
+        col.className = "builder-connection-col";
+
+        const colTitle = document.createElement("div");
+        colTitle.className = "control-label-row";
+        colTitle.textContent =
+          direction === "inputs"
+            ? `Incoming Connections (→ ${stage.label})`
+            : `Outgoing Connections (${stage.label} →)`;
+        col.append(colTitle);
+
+        const list = document.createElement("div");
+        list.className = "builder-connection-list";
+
+        for (const other of otherStages) {
+          const fromId = direction === "inputs" ? other.id : stage.id;
+          const toId = direction === "inputs" ? stage.id : other.id;
+          const connected = topology.edges.some((e) => e.from === fromId && e.to === toId);
+          const cyclic =
+            !connected && wouldCreateCycle(topology.stages, topology.edges, fromId, toId);
+
+          const label = document.createElement("label");
+          label.className = cyclic
+            ? "builder-connection-chip is-disabled"
+            : connected
+              ? "builder-connection-chip is-connected"
+              : "builder-connection-chip";
+          if (cyclic) {
+            label.title = "Would create a forward cycle — use Rework for backward loops.";
+          }
+
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = connected;
+          cb.disabled = cyclic;
+          cb.setAttribute(
+            "aria-label",
+            direction === "inputs"
+              ? `Connect ${other.label} into ${stage.label}`
+              : `Connect ${stage.label} into ${other.label}`,
+          );
+          cb.addEventListener("change", () => {
+            const result = toggleForwardEdge(sim.getConfig().topology, fromId, toId);
+            builderNotice = result.error ?? "";
+            if (!result.error) {
+              applyCustomTopology(result.topology, stage.id);
+            } else {
+              renderStageEditor();
+            }
+          });
+
+          const text = document.createElement("span");
+          text.textContent = direction === "inputs" ? `${other.label} →` : `→ ${other.label}`;
+
+          label.append(cb, text);
+          list.append(label);
+        }
+
+        col.append(list);
+        return col;
+      };
+
+      connectionsGrid.append(makeConnectionColumn("inputs"), makeConnectionColumn("outputs"));
+      banner.append(connectionsGrid);
+    }
+
+    stageEditorContainer.append(banner);
+  };
+
   const renderStageEditor = () => {
     stageEditorContainer.replaceChildren();
+    if (chapter.controls.customSupplyChainBuilder) {
+      renderCustomBuilderEditor();
+      return;
+    }
     if (!chapter.controls.clickableStageEditor) {
       return;
     }
@@ -584,8 +928,12 @@ function mountChapter(
     btn.addEventListener("click", () => {
       stopPlayback();
       activePresetId = preset.id;
-      selectedStageId = null;
-      sim.reset(preset.apply());
+      const nextConfig = preset.apply();
+      selectedStageId = chapter.controls.customSupplyChainBuilder
+        ? (nextConfig.topology.stages[0]?.id ?? null)
+        : null;
+      builderNotice = "";
+      sim.reset(nextConfig);
       syncSandboxHashIfNeeded();
       renderAll();
     });
@@ -646,9 +994,10 @@ function mountChapter(
 
 export function mountApp(root: HTMLElement): void {
   const sandboxHashConfig = decodeSandboxHash(window.location.hash);
+  const sandboxChapterIndex = CHAPTERS.findIndex((c) => c.number === 6);
 
   let presenterMode = false;
-  let activeChapterIndex = sandboxHashConfig ? CHAPTERS.length - 1 : 0;
+  let activeChapterIndex = sandboxHashConfig && sandboxChapterIndex >= 0 ? sandboxChapterIndex : 0;
 
   // Sticky Header
   const header = document.createElement("header");
@@ -705,7 +1054,7 @@ export function mountApp(root: HTMLElement): void {
     <h1>The Goal in Software Supply Chains</h1>
     <p>
       An interactive explorable explanation of Eliyahu M. Goldratt's Theory of Constraints applied
-      to software delivery. Step through six live Supply Chain simulations — or press
+      to software delivery. Step through seven live Supply Chain simulations — or press
       <strong>P</strong> for Presenter Mode during talks and workshops.
     </p>
   `;
@@ -792,7 +1141,7 @@ export function mountApp(root: HTMLElement): void {
   root.replaceChildren(header, slideNav, main);
   syncModeUI();
 
-  if (sandboxHashConfig) {
-    controllers[CHAPTERS.length - 1]?.focus();
+  if (sandboxHashConfig && sandboxChapterIndex >= 0) {
+    controllers[sandboxChapterIndex]?.focus();
   }
 }

@@ -1,6 +1,7 @@
 import {
   cloneTopology,
   createCombinedOrgTopology,
+  createCustomStarterTopology,
   createFanInAssemblyTopology,
   createFiveStageTopology,
   createSharedConstraintTopology,
@@ -26,6 +27,7 @@ export interface ChapterControlFlags {
   topologySwitch?: TopologyId[];
   reworkSlider?: boolean;
   clickableStageEditor?: boolean;
+  customSupplyChainBuilder?: boolean;
   shareUrl?: boolean;
 }
 
@@ -376,6 +378,82 @@ export const CHAPTERS: ChapterDefinition[] = [
           arrivalRate: 4,
           dbr: { enabled: true, bufferSize: 4, ropeWipLimit: 8 },
           seed: 707,
+        }),
+      },
+    ],
+  },
+  {
+    id: "build-your-own-supply-chain",
+    number: 7,
+    title: "Build Your Own Supply Chain",
+    subtitle:
+      "Add Stages, wire multiple inputs and outputs, configure rates and Rework, and test your own architecture live.",
+    narrative: [
+      "Every engineering organization has its own unique Supply Chain. Use this interactive builder to add your own Stages, rename them to match your workflow, and connect each Stage to one or many upstream inputs and downstream outputs.",
+      "Click any Stage in the diagram to tune its nominal capacity, statistical variance, behavior (Normal, Split, or Fan-In Assembly), forward connections, and backward Rework arc — then hit Play to see where the Constraint emerges.",
+    ],
+    presenterTakeaways: [
+      "Add custom Stages and wire multiple inputs and outputs to model any delivery graph.",
+      "Tune capacity, variance, Split/Fan-In behavior, and Rework per Stage.",
+      "Run the live simulation to locate the emerging Constraint and test Drum-Buffer-Rope.",
+    ],
+    controls: {
+      arrivalRate: true,
+      dbrControls: true,
+      clickableStageEditor: true,
+      customSupplyChainBuilder: true,
+    },
+    defaultPresetId: "starter-chain",
+    presets: [
+      {
+        id: "starter-chain",
+        label: "Starter Chain",
+        description: "Three-stage Intake → Build → Verify chain ready to extend.",
+        apply: () => ({
+          topology: createCustomStarterTopology(),
+          arrivalRate: 3,
+          dbr: { enabled: false, bufferSize: 4, ropeWipLimit: 10 },
+          seed: 808,
+        }),
+      },
+      {
+        id: "blank-single-stage",
+        label: "Single Stage",
+        description: "Start from a single Stage and build your Supply Chain from scratch.",
+        apply: () => ({
+          topology: {
+            id: "custom-supply-chain",
+            name: "Custom Supply Chain",
+            description: "Minimal single-Stage Supply Chain ready to grow.",
+            stages: [
+              {
+                id: "stage-1",
+                label: "Intake",
+                capacity: 3,
+                variance: 1,
+                col: 0,
+                row: 0,
+                kind: "normal",
+              },
+            ],
+            edges: [],
+            intakeStageIds: ["stage-1"],
+            exitStageIds: ["stage-1"],
+          },
+          arrivalRate: 3,
+          dbr: { enabled: false, bufferSize: 4, ropeWipLimit: 10 },
+          seed: 808,
+        }),
+      },
+      {
+        id: "branching-starter",
+        label: "Branching Template",
+        description: "Multi-output Split into two parallel Stages converging into Fan-In Assembly.",
+        apply: () => ({
+          topology: createFanInAssemblyTopology(),
+          arrivalRate: 3,
+          dbr: { enabled: true, bufferSize: 4, ropeWipLimit: 10 },
+          seed: 808,
         }),
       },
     ],

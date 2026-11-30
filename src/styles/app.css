@@ -545,6 +545,133 @@
   font-weight: 700;
 }
 
+.builder-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.builder-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.builder-add-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.text-input {
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  padding: 0.38rem 0.6rem;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+}
+
+.text-input:focus {
+  outline: 2px solid var(--color-flow);
+  outline-offset: 1px;
+}
+
+.builder-stage-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.builder-stage-grid {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.builder-connections-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.85rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.builder-connection-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.builder-connection-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.builder-connection-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  padding: 0.28rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  cursor: pointer;
+}
+
+.builder-connection-chip.is-connected {
+  background: #f0fdfa;
+  border-color: var(--color-flow);
+  color: #115e59;
+  font-weight: 600;
+}
+
+.builder-connection-chip.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.builder-notice {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-rework);
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 0.45rem 0.7rem;
+}
+
+.builder-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+.btn-danger {
+  color: var(--color-rework);
+  border-color: #fecaca;
+}
+
+.btn-danger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: var(--color-rework);
+}
+
 .share-toast {
   font-family: var(--font-sans);
   font-size: 0.8rem;
