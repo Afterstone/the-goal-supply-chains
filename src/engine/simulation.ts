@@ -170,6 +170,7 @@ export class SupplyChainSimulation {
   private stageMap = new Map<string, StageConfig>();
   private outgoing = new Map<string, string[]>();
   private incoming = new Map<string, string[]>();
+  private stageRouteRoundRobin = new Map<string, number>();
   private topoOrder: string[] = [];
   private stages: Record<string, StageState> = {};
 
@@ -204,6 +205,7 @@ export class SupplyChainSimulation {
     this.stageMap.clear();
     this.outgoing.clear();
     this.incoming.clear();
+    this.stageRouteRoundRobin.clear();
 
     for (const stage of this.config.topology.stages) {
       this.stageMap.set(stage.id, stage);
@@ -476,6 +478,13 @@ export class SupplyChainSimulation {
               originStageId: targetId,
             };
             this.enqueueAtStage(targetId, child);
+          }
+        } else if (targets.length > 1) {
+          const cursor = this.stageRouteRoundRobin.get(stageId) ?? 0;
+          const targetId = targets[cursor % targets.length];
+          this.stageRouteRoundRobin.set(stageId, cursor + 1);
+          if (targetId) {
+            this.enqueueAtStage(targetId, item);
           }
         } else {
           const targetId = targets[0];

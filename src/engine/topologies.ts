@@ -188,6 +188,26 @@ export function createCombinedOrgTopology(): SupplyChainTopology {
   };
 }
 
+export function createCustomStarterTopology(): SupplyChainTopology {
+  return {
+    id: "custom-supply-chain",
+    name: "Custom Supply Chain",
+    description:
+      "Start with a simple chain and add Stages, parallel branches, Fan-In Assembly, or Rework loops.",
+    stages: [
+      { id: "intake", label: "Intake", capacity: 4, variance: 1, col: 0, row: 0, kind: "normal" },
+      { id: "build", label: "Build", capacity: 3, variance: 1, col: 1, row: 0, kind: "normal" },
+      { id: "verify", label: "Verify", capacity: 4, variance: 1, col: 2, row: 0, kind: "normal" },
+    ],
+    edges: [
+      { from: "intake", to: "build" },
+      { from: "build", to: "verify" },
+    ],
+    intakeStageIds: ["intake"],
+    exitStageIds: ["verify"],
+  };
+}
+
 export const TOPOLOGY_BUILDERS: Record<TopologyId, () => SupplyChainTopology> = {
   "two-stage": createTwoStageTopology,
   "five-stage": createFiveStageTopology,
